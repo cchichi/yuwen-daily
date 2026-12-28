@@ -47,36 +47,48 @@ noteCSS.textContent=`
 .note textarea{resize:vertical;scroll-margin-bottom:144px}
 .note small,.note a{display:block;margin:8px 0;overflow-wrap:anywhere}
 .note button{margin:4px 5px 4px 0}
-.note .primary{color:white;background:#215842}
+.note .primary{display:inline-block;color:white;background:#215842;border-radius:24px;text-decoration:none;padding:11px 14px;font:bold 16px/1.4 system-ui;scroll-margin-bottom:155px}
+.note .primary.empty{background:#52635d}
+.note button,.note a{scroll-margin-bottom:155px}
+.note{scroll-margin-bottom:160px}
+body:has(.note textarea:focus) aside{display:none}
 @media print{.note{display:none}}
 `;document.head.append(noteCSS);
 function addNote(parent,index){
  const scope=index?index+' '+parent.querySelector('h2').textContent:'整期';
  const key='yuwen:draft:'+id+':'+index;
  const box=document.createElement('details');box.className='note';
- box.innerHTML='<summary></summary><select aria-label="笔记类型"><option>批注</option><option>思考</option><option>选题需求</option><option>阅读反馈</option></select><textarea rows="5" aria-label="笔记正文" placeholder="写下你的想法、疑问，或下期想看的内容…"></textarea><small role="status"></small><button class="primary">复制笔记</button><small class="help">复制后请发回原对话。草稿仅本机可见。</small>';
- const [summary,kind,body,status,action]=box.children;
+ box.innerHTML='<summary></summary><select aria-label="笔记类型"><option>批注</option><option>思考</option><option>选题需求</option><option>阅读反馈</option></select><textarea rows="5" aria-label="笔记正文" placeholder="写下你的想法、疑问，或下期想看的内容…"></textarea><small role="status"></small><a class="primary" rel="noreferrer" target="_self" href="#">去 GitHub 提交</a> <button type="button">复制笔记</button><small class="help">复制后请发回原对话。草稿仅本机可见。</small>';
+ const [summary,kind,body,status,action,clip]=box.children;
  const label=index?'写批注或思考':'给本期提建议';
  kind.selectedIndex=index?0:3;
  try{const saved=JSON.parse(localStorage.getItem(key));if(saved){kind.value=saved.kind;body.value=saved.text}}catch{}
- const update=()=>{
-  summary.textContent=label+(body.value.trim()?' · 有草稿':'');action.disabled=!body.value.trim();
-  try{if(body.value)localStorage.setItem(key,JSON.stringify({text:body.value,kind:kind.value}));else localStorage.removeItem(key);
-   status.textContent=body.value?'草稿已存本机，尚未自动发送。':'清空文字即可删除本机草稿。'
-  }catch{status.textContent='本机无法保存，请先复制备份。'}
- };
- kind.onchange=body.oninput=update;update();
- const message=()=>[id+' · '+scope,kind.value,body.value.trim()].join('\n');
- action.onclick=async()=>{try{await navigator.clipboard.writeText(message());status.textContent='已复制，请发回原对话。'}catch{body.select();status.textContent='请长按复制正文，并附上期号和篇号。'}};
  const url='https://github.com/cchichi/yuwen-notes/issues';
- const clip=action.cloneNode(true);clip.className='';clip.disabled=false;clip.onclick=action.onclick;action.after(clip);
- action.textContent='去 GitHub 提交';
- box.querySelector('.help').innerHTML='登录 GitHub 后点 Create 确认。短笔记会填入跳转网址，可能留在浏览器历史中。敏感内容请复制后手动粘贴到私有仓库。<a href="'+url+'" rel="noreferrer" target="_blank">查看私有笔记 ↗</a>';
- action.onclick=()=>{
- const target=url+'/new?title='+encodeURIComponent(id+' · '+kind.value+' · '+scope)+'&body='+encodeURIComponent(message());
- if(target.length>1900){status.textContent='笔记较长，请复制后到私有笔记中点 New issue 粘贴。';return}
- status.textContent='请在 GitHub 确认创建，可在私有笔记中核对。';
- window.open(target,'_blank','noopener,noreferrer')
+ const message=()=>[id+' · '+scope,kind.value,body.value.trim()].join('\n');
+ const help=box.querySelector('.help');
+ help.innerHTML='用 cchichi 登录 GitHub，点 Create 才会发送。预填文字可能留在浏览器历史中。<a href="'+url+'/new" rel="noreferrer">打不开或内容敏感？先复制笔记，再到私有仓库粘贴 ↗</a><a href="'+url+'" rel="noreferrer">查看私有笔记 ↗</a>';
+ function update(){
+  const filled=!!body.value.trim();
+  summary.textContent=label+(filled?' · 有草稿':'');
+  const title=url+'/new?title='+encodeURIComponent(id+' · '+kind.value+' · '+scope);
+  const target=title+'&body='+encodeURIComponent(message());
+  const long=target.length>1900;
+  action.href=filled?(long?title:target):'#';
+  action.classList.toggle('empty',!filled);
+  action.textContent=long?'复制后去 GitHub 粘贴':'去 GitHub 提交';
+  let saved=true;
+  try{if(body.value)localStorage.setItem(key,JSON.stringify({text:body.value,kind:kind.value}));else localStorage.removeItem(key)}catch{saved=false}
+  status.textContent=!filled?'先写下想法，再点提交。':(saved?'草稿已存本机。':'无法保存草稿，请先复制。')+(long?'长笔记请先复制，跳转后粘贴到正文。':'');
+ }
+ kind.onchange=body.oninput=update;update();
+ action.onclick=e=>{
+  update();
+  if(!body.value.trim()){e.preventDefault();body.focus();status.textContent='请先输入笔记内容。'}
+ };
+ clip.onclick=async()=>{
+  if(!body.value.trim()){body.focus();status.textContent='请先输入笔记内容。';return}
+  try{await navigator.clipboard.writeText(message());status.textContent='已复制。可在 GitHub 正文框粘贴，或发回原对话。'}
+  catch{body.focus();body.select();status.textContent='请长按复制正文，附上期号和篇号。'}
  };
  if(index)parent.append(box);else document.querySelector('.toc').after(box)
 }

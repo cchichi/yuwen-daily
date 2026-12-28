@@ -54,11 +54,38 @@ noteCSS.textContent=`
 body:has(.note textarea:focus) aside{display:none}
 @media print{.note{display:none}}
 `;document.head.append(noteCSS);
+(()=>{
+ const api='https://api.github.com/repos/cchichi/yuwen-notes';
+ let credential='',pending=null;
+ const panel=document.createElement('dialog');
+ panel.style.cssText='width:min(92%,420px);border:1px solid #aabbb3;border-radius:14px;color:#203f36;padding:20px;font:16px/1.7 system-ui';
+ panel.innerHTML='<b>连接私有笔记</b><p>只选 cchichi/yuwen-notes，Issues 设为读写，Metadata 保持只读，其他权限留空。请勿使用有代码写入权限的令牌。</p><a href="https://github.com/settings/personal-access-tokens/new?name=YuwenNotes&amp;target_name=cchichi&amp;issues=write" target="_blank" rel="noopener noreferrer">创建细粒度令牌 ↗</a><p>仅当前页面记住令牌，刷新后需重新输入。令牌只发往 GitHub API。</p><input type="password" aria-label="细粒度令牌" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false" style="padding:10px;box-sizing:border-box"><p role="status"></p><button>连接并提交</button> <button>取消</button>';
+ document.body.append(panel);
+ const secret=panel.querySelector('input'),hint=panel.querySelector('[role=status]'),[ok,cancel]=panel.querySelectorAll('button');
+ const forget=document.createElement('button');forget.textContent='清除本页令牌';forget.hidden=true;forget.style.marginTop='12px';main.append(forget);
+ function clear(){credential='';secret.value='';forget.hidden=true}
+ forget.onclick=clear;
+ window.addEventListener('pagehide',clear);
+ panel.onclose=()=>{secret.value='';hint.textContent='';pending=null};
+ cancel.onclick=()=>panel.close();
+ ok.onclick=()=>{
+  const value=secret.value.trim();
+  if(!/^github_pat_[a-zA-Z0-9_]{20,}$/.test(value)){hint.textContent='请使用以 github_pat_ 开头的细粒度令牌。';return}
+  const send=pending;credential=value;forget.hidden=false;secret.value='';panel.close();send();
+ };
+ function connect(send){pending=send;panel.showModal();secret.focus()}
+ async function request(path,data){
+  if(!credential)throw Error('令牌已清除，草稿仍保留。');
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);
+  try{
+   return await fetch(api+path,{method:data?'POST':'GET',mode:'cors',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:ctrl.signal,headers:{Authorization:'Bearer '+credential,Accept:'application/vnd.github+json',...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined})
+  }finally{clearTimeout(timer)}
+ }
 function addNote(parent,index){
  const scope=index?index+' '+parent.querySelector('h2').textContent:'整期';
  const key='yuwen:draft:'+id+':'+index;
  const box=document.createElement('details');box.className='note';
- box.innerHTML='<summary></summary><select aria-label="笔记类型"><option>批注</option><option>思考</option><option>选题需求</option><option>阅读反馈</option></select><textarea rows="5" aria-label="笔记正文" placeholder="写下你的想法、疑问，或下期想看的内容…"></textarea><small role="status"></small><a class="primary" rel="noreferrer" target="_self" href="#">去 GitHub 提交</a> <button type="button">复制笔记</button><small class="help">复制后请发回原对话。草稿仅本机可见。</small>';
+ box.innerHTML='<summary></summary><select aria-label="笔记类型"><option>批注</option><option>思考</option><option>选题需求</option><option>阅读反馈</option></select><textarea rows="5" aria-label="笔记正文" placeholder="写下你的想法、疑问，或下期想看的内容…"></textarea><small role="status"></small><button class="primary" type="button">提交批注</button> <button type="button">复制笔记</button><small class="help">复制后请发回原对话。草稿仅本机可见。</small>';
  const [summary,kind,body,status,action,clip]=box.children;
  const label=index?'写批注或思考':'给本期提建议';
  kind.selectedIndex=index?0:3;
@@ -66,25 +93,38 @@ function addNote(parent,index){
  const url='https://github.com/cchichi/yuwen-notes/issues';
  const message=()=>[id+' · '+scope,kind.value,body.value.trim()].join('\n');
  const help=box.querySelector('.help');
- help.innerHTML='用 cchichi 登录 GitHub，点 Create 才会发送。预填文字可能留在浏览器历史中。<a href="'+url+'/new" rel="noreferrer">打不开或内容敏感？先复制笔记，再到私有仓库粘贴 ↗</a><a href="'+url+'" rel="noreferrer">查看私有笔记 ↗</a>';
+ help.innerHTML='直接提交到私有笔记，首次需输入令牌。<a href="'+url+'" rel="noreferrer">查看已提交的笔记 ↗</a><a href="'+url+'/new" rel="noreferrer">不用令牌？复制笔记后到 GitHub 粘贴 ↗</a>';
  function update(){
-  const filled=!!body.value.trim();
-  summary.textContent=label+(filled?' · 有草稿':'');
-  const title=url+'/new?title='+encodeURIComponent(id+' · '+kind.value+' · '+scope);
-  const target=title+'&body='+encodeURIComponent(message());
-  const long=target.length>1900;
-  action.href=filled?(long?title:target):'#';
-  action.classList.toggle('empty',!filled);
-  action.textContent=long?'复制后去 GitHub 粘贴':'去 GitHub 提交';
-  let saved=true;
-  try{if(body.value)localStorage.setItem(key,JSON.stringify({text:body.value,kind:kind.value}));else localStorage.removeItem(key)}catch{saved=false}
-  status.textContent=!filled?'先写下想法，再点提交。':(saved?'草稿已存本机。':'无法保存草稿，请先复制。')+(long?'长笔记请先复制，跳转后粘贴到正文。':'');
+  summary.textContent=label+(body.value.trim()?' · 有草稿':'');
+  try{if(body.value)localStorage.setItem(key,JSON.stringify({text:body.value,kind:kind.value}));else localStorage.removeItem(key);
+   status.textContent=body.value?'草稿已存本机，尚未提交。':'写好后点提交批注。'
+  }catch{status.textContent='无法保存本机草稿，请先复制。'}
  }
  kind.onchange=body.oninput=update;update();
- action.onclick=e=>{
-  update();
-  if(!body.value.trim()){e.preventDefault();body.focus();status.textContent='请先输入笔记内容。'}
- };
+ async function send(){
+  if(action.disabled)return;
+  if(!body.value.trim()){body.focus();status.textContent='请先输入笔记内容。';return}
+  if(!credential){connect(send);return}
+  action.disabled=body.disabled=kind.disabled=true;
+  status.textContent='正在核对私有仓库…';
+  let posting=false;
+  try{
+   const check=await request('');
+   if(!check.ok){clear();status.textContent='无法读取私有仓库，请检查令牌有效期和仓库范围，再点提交。';return}
+   const repo=await check.json();
+   if(repo.id!==1514782182||repo.private!==true||!repo.has_issues){clear();status.textContent='私有仓库核验失败，未发送。';return}
+   status.textContent='正在提交…';posting=true;
+   const response=await request('/issues',{title:(id+' · '+kind.value+' · '+scope).slice(0,200),body:message()});
+   if([401,403,404].includes(response.status)){clear();status.textContent='GitHub 拒绝提交，请检查 Issues 读写权限或请求限额。草稿已保留。';return}
+   if(response.status===422){status.textContent='GitHub 未接受内容，请检查长度或稍后重试。';return}
+   if(response.status!==201)throw Error();
+   const issue=await response.json();
+   if(!Number.isInteger(issue.number))throw Error();
+   body.value='';update();status.textContent='✓ 已提交到私有笔记 #'+issue.number+'，下次整理时读取。';
+  }catch{status.textContent=posting?'未能确认提交结果，请先查看已提交的笔记，避免重复发送。':'未能连接 GitHub，尚未发送。请检查网络或使用下方手动入口。'}
+  finally{action.disabled=body.disabled=kind.disabled=false}
+ }
+ action.onclick=send;
  clip.onclick=async()=>{
   if(!body.value.trim()){body.focus();status.textContent='请先输入笔记内容。';return}
   try{await navigator.clipboard.writeText(message());status.textContent='已复制。可在 GitHub 正文框粘贴，或发回原对话。'}
@@ -93,4 +133,5 @@ function addNote(parent,index){
  if(index)parent.append(box);else document.querySelector('.toc').after(box)
 }
 addNote(main,0);buttons.forEach((b,i)=>addNote(b.closest('article'),i+1));
+})();
 </script></html>

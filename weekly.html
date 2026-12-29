@@ -1,0 +1,44 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>历期查阅 · 语文周报</title><style>
+*{box-sizing:border-box}html{scroll-padding-top:14px}
+body{--green:#194e42;--rust:#913e23;--line:#c9d3c9;background:#fffdf8;color:#202c27;max-width:43rem;margin:auto;padding:18px clamp(16px,4vw,32px) 64px;font:18px/1.86 system-ui;overflow-wrap:anywhere;line-break:strict}
+header,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header{border-bottom:2px solid var(--green);padding-bottom:12px}header b{font:700 23px/1.5 "Songti SC",serif;color:var(--green)}
+a{color:var(--green);text-decoration-thickness:1px;text-underline-offset:4px}nav a,button{min-height:44px;padding:10px 2px;font:600 15px/1.6 system-ui}
+button,input{background:#fffef9;border:1px solid #6e9588;border-radius:9px;color:var(--green);padding:9px 14px;cursor:pointer}
+input{width:100%;font:17px/1.55 system-ui;cursor:text}
+h1,h2,h3{font-family:"Songti SC",STSong,serif;color:var(--green);line-height:1.43;text-wrap:balance}
+h1{font-size:1.78em;margin:11px 0 16px}h2{font-size:1.37em;margin:12px 0}h3{font-size:1.15em}
+p{margin:12px 0}small,.meta,summary{display:block;font:15px/1.7 system-ui;color:#4e6258}
+summary{cursor:pointer;color:var(--green);display:list-item;font-weight:650}
+strong{font:650 15px/1.7 system-ui;color:var(--rust)}article,section{border-top:1px solid var(--line);margin:24px 0;padding-top:20px}
+.box,details{background:#eef2e9;padding:14px 17px;border-left:3px solid #397260;margin:16px 0}
+.box p:first-child{margin-top:0}.box p:last-child{margin-bottom:0}body.large{font-size:21px}
+@media print{body{max-width:none;color:#111;background:white;font:12pt/1.65 system-ui;padding:0}nav,button,input{display:none!important}h2{break-after:avoid}}
+</style>
+<body><header><b>语文周报 · 素材库</b><button onclick="this.textContent=document.body.classList.toggle('large')?'标准字':'大字版'">大字版</button></header><nav><a href="index.html">← 回到今日选读</a></nav><h1>历期查阅</h1><label>搜母题、人物、日期或论点<input type="search" placeholder="例如　文化传承、顾秋亮"></label><small id="count" role="status"></small><section><strong>示范样刊 · 2026.12.28</strong><h2>怎样判断一件事做得好不好？</h2>
+        <nav><a href="week-20261228.html">阅读全文</a><a href="print-20261228.html">学校速查</a></nav><article><small>正面 01　善意 · 选择 · 劳动保障</small>
+            <a href="week-20261228.html#p1">把善意转化为善行</a>
+            <p>武汉雪后，有人提议少点外卖，也有人担心骑手的收入。</p><b>善意要给对方留下选择的余地。</b><small><a href="https://paper.people.com.cn/rmrb/pc/content/202612/28/content_30200115.html" target="_blank" rel="noreferrer">常言道《把善意转化为善行》</a> · 人民日报 · 2026-12-28</small></article><article><small>正面 02　婺剧 · 文化传承 · 日常生活</small>
+            <a href="week-20261228.html#p2">婺剧也是粮食</a>
+            <p>浦江老艺人留下《走青山》。浙江一些村庄插秧时听婺剧。</p><b>记录为学习留下依据，日常使用为传统留下听众。</b><small><a href="https://paper.people.com.cn/rmrb/pc/content/202612/28/content_30200165.html" target="_blank" rel="noreferrer">赵和平《婺剧也是粮食》</a> · 人民日报 · 2026-12-28</small></article><article><small>正面 03　顾秋亮 · 长期积累 · 自我修正</small>
+            <a href="week-20261228.html#p3">长期主义的秘密</a>
+            <p>装配钳工顾秋亮能凭双手觉察 0.01 毫米级的装配误差。</p><b>辨别细微差异的能力，可以衡量练习的成效。</b><small><a href="https://paper.people.com.cn/rmrb/pc/content/202612/28/content_30200118.html" target="_blank" rel="noreferrer">匡吉《长期主义的秘密》</a> · 人民日报 · 2026-12-28</small></article></section><script>
+const search=document.querySelector('input'), clean=s=>s.toLowerCase().replace(/[ .-]/g,'');
+function filter(){
+ let n=0;
+ const q=clean(search.value);
+ for(const sec of document.querySelectorAll('section')){
+  let found=false;
+  const common=sec.querySelector('strong').textContent+sec.querySelector('h2').textContent;
+  for(const art of sec.querySelectorAll('article')){
+   art.hidden=!clean(common+art.textContent).includes(q);
+   if(!art.hidden){n++;found=true}
+  }
+  sec.hidden=!found;
+ }
+ document.querySelector('#count').textContent=n?'找到 '+n+' 条素材':'未找到，试试关键词或人名。'
+}
+search.addEventListener('input',filter);filter();
+</script></body></html>
